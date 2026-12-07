@@ -15,13 +15,15 @@ async function ensureNotifTable() {
       created_at timestamptz NOT NULL DEFAULT now()
     )
   `);
+  await db.execute(sql`ALTER TABLE user_notifications ADD COLUMN IF NOT EXISTS image_url text`);
+  await db.execute(sql`ALTER TABLE user_notifications ADD COLUMN IF NOT EXISTS link_url text`);
 }
 
-export async function notifyEmail(email: string, title: string, message: string) {
+export async function notifyEmail(email: string, title: string, message: string, imageUrl?: string, linkUrl?: string) {
   await ensureNotifTable();
   await db.execute(sql`
-    INSERT INTO user_notifications (email, title, message)
-    VALUES (${email.trim().toLowerCase()}, ${title}, ${message})
+    INSERT INTO user_notifications (email, title, message, image_url, link_url)
+    VALUES (${email.trim().toLowerCase()}, ${title}, ${message}, ${imageUrl ?? null}, ${linkUrl ?? null})
   `);
 }
 
@@ -31,7 +33,7 @@ router.get("/notifications", async (req, res) => {
   if (!email) { res.status(400).json({ error: "Falta email" }); return; }
   await ensureNotifTable();
   const r = await db.execute(sql`
-    SELECT id, title, message, is_read AS "isRead", created_at AS "createdAt"
+    SELECT id, title, message, image_url AS "imageUrl", link_url AS "linkUrl", is_read AS "isRead", created_at AS "createdAt"
     FROM user_notifications WHERE email = ${email} ORDER BY created_at DESC LIMIT 30
   `);
   res.json({ notifications: r.rows, unread: r.rows.filter((n: any) => !n.isRead).length });

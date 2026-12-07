@@ -9,6 +9,8 @@ interface Notif {
   id: number;
   title: string;
   message: string;
+  imageUrl?: string | null;
+  linkUrl?: string | null;
   isRead: boolean;
   createdAt: string;
 }
@@ -65,6 +67,14 @@ export default function NotificationBell() {
               <div key={n.id} className="p-3 border-b border-border last:border-0">
                 <div className="text-sm font-mono font-bold text-primary">{n.title}</div>
                 <div className="text-xs text-muted-foreground mt-1">{n.message}</div>
+                {n.imageUrl && (
+                  <img src={BASE + n.imageUrl} alt="" className="mt-2 w-full rounded-md border border-primary/20" />
+                )}
+                {n.linkUrl && (
+                  <a href={BASE + n.linkUrl.replace(/^\//, "")} className="mt-2 inline-block rounded-md border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-mono text-primary hover:bg-primary/20">
+                    Ver maquinas
+                  </a>
+                )}
                 <div className="text-[10px] text-muted-foreground/60 mt-1">
                   {new Date(n.createdAt).toLocaleString("es-ES")}
                 </div>

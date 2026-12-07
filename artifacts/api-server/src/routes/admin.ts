@@ -393,7 +393,7 @@ router.patch("/admin/payments/:id", async (req, res) => {
       .returning();
     if (sub) {
       try {
-        await notifyEmail(sub.email, "¡Tu suscripción está activa!", `Hemos confirmado tu pago. Tu plan ${sub.plan} ya está activo. ¡Bienvenido a la academia!`);
+        await notifyEmail(sub.email, "¡Tu suscripción está activa!", `Hemos confirmado tu pago. Tu plan ${sub.plan} ya está activo. ¡Bienvenido a la academia!`, "videos/recluta.png", "/lab");
       } catch (e) { console.error("notify error", e); }
     }
   }
