@@ -398,6 +398,14 @@ router.get("/instructor/courses/:id/students", guarded(async (req, res, me) => {
     });
   }
 
+  const courseExams = await db.select({ id: examsTable.id }).from(examsTable).where(eq(examsTable.courseId, c.id));
+  const exIds = courseExams.map((x) => x.id);
+  const atts = exIds.length
+    ? await db.select().from(examAttemptsTable).where(inArray(examAttemptsTable.examId, exIds))
+    : [];
+  const bestByUser = new Map<number, number>();
+  for (const t of atts) bestByUser.set(t.userId, Math.max(bestByUser.get(t.userId) ?? 0, t.score));
+
   const now = Date.now();
   const students = rows.map((r) => {
     const p = paid.get(r.userId);
@@ -408,6 +416,7 @@ router.get("/instructor/courses/:id/students", guarded(async (req, res, me) => {
       enrolledAt: r.enrolledAt.toISOString(),
       progress: r.progress,
       completed: r.completed,
+      bestExam: bestByUser.get(r.userId) ?? null,
       tier: r.tier,
       expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
       subActive: r.tier !== "libre" && (exp === null || exp > now),

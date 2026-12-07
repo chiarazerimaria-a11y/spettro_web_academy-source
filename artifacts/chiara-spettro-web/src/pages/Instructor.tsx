@@ -377,7 +377,7 @@ function ExamsTab({ course }: { course: Course }) {
 
 // ─── Página principal ────────────────────────────────────────────────────────
 interface StudentRow {
-  userId: number; username: string; enrolledAt: string; progress: number; completed: boolean;
+  userId: number; username: string; enrolledAt: string; progress: number; completed: boolean; bestExam: number | null;
   tier: string; expiresAt: string | null; subActive: boolean;
   paid: number | null; net: number | null; paidAt: string | null;
 }
@@ -438,7 +438,7 @@ function StudentsTab({ course }: { course: Course }) {
                 <div className="h-full" style={{ width: Math.min(100, s.progress) + "%", background: "linear-gradient(90deg, " + PINK + ", " + PURPLE + ")" }} />
               </div>
               <div className="flex items-center justify-between gap-3 flex-wrap font-mono text-[10px] text-muted-foreground">
-                <span>Inscrito {day(s.enrolledAt)} · progreso {s.progress}%</span>
+                <span>Inscrito {day(s.enrolledAt)} · progreso {s.progress}% · nota examen {s.bestExam !== null ? s.bestExam + "%" : "sin intentos"}</span>
                 {s.paid !== null && s.net !== null
                   ? <span className="text-green-400">pagó {eur(s.paid)} · tú recibes {eur(s.net)} · {day(s.paidAt as string)}</span>
                   : <span>sin registro de pago</span>}
