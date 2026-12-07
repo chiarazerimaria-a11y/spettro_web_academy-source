@@ -23,6 +23,7 @@ import lessonsRouter from "./lessons";
 import profileRouter from "./profile";
 import ghcRouter from "./ghc";
 import instructorRouter from "./instructor";
+import studentExamsRouter from "./studentExams";
 import courseAccessRouter from "./courseAccess";
 import spcRequestsRouter from "./spcRequests";
 
@@ -51,6 +52,7 @@ router.use(lessonsRouter);
 router.use(profileRouter);
 router.use(ghcRouter);
 router.use(instructorRouter);
+router.use(studentExamsRouter);
 router.use(courseAccessRouter);
 router.use(spcRequestsRouter);
 router.use(tutoringRouter);
