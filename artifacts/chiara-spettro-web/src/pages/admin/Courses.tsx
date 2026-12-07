@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useListCourses, useCreateCourse, useUpdateCourse, useDeleteCourse, getListCoursesQueryKey, Course, CourseLevel } from "@workspace/api-client-react";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,44 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Edit, Trash2, Terminal, BookOpen, Clock, Video, Eye, EyeOff } from "lucide-react";
+
+const ACCESS_BASE = import.meta.env.BASE_URL;
+
+function accessHeaders(json: boolean): Record<string, string> {
+  const h: Record<string, string> = {};
+  if (json) h["Content-Type"] = "application/json";
+  const k = sessionStorage.getItem("adminKey");
+  if (k) h["X-Admin-Key"] = k;
+  return h;
+}
+
+function AccessToggle({ courseId }: { courseId: number }) {
+  const qc = useQueryClient();
+  const { data } = useQuery<{ id: number; isPremium: boolean }[]>({
+    queryKey: ["admin-courses-access"],
+    queryFn: () => fetch(ACCESS_BASE + "api/admin/courses-access", { credentials: "include", headers: accessHeaders(false) }).then((r) => r.json()),
+  });
+  const premium = !!(Array.isArray(data) && data.find((x) => x.id === courseId)?.isPremium);
+  const toggle = async () => {
+    await fetch(ACCESS_BASE + "api/admin/courses/" + courseId + "/access", {
+      method: "PATCH",
+      credentials: "include",
+      headers: accessHeaders(true),
+      body: JSON.stringify({ isPremium: !premium }),
+    });
+    qc.invalidateQueries({ queryKey: ["admin-courses-access"] });
+  };
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      title="Pulsa para cambiar quien puede ver este curso"
+      className={"rounded border px-2 py-0.5 font-mono text-[10px] font-bold " + (premium ? "border-purple-500/50 text-purple-300 bg-purple-500/10" : "border-green-500/40 text-green-400 bg-green-500/10")}
+    >
+      {premium ? "SUSCRITO" : "GRATIS"}
+    </button>
+  );
+}
 
 export default function Courses() {
   const qc = useQueryClient();
@@ -183,6 +221,7 @@ export default function Courses() {
               <CardContent className="pt-6 flex-1 flex flex-col">
                 <div className="flex justify-between items-start mb-4">
                   {getLevelBadge(course.level)}
+                  <AccessToggle courseId={course.id} />
                   {course.published ? (
                     <Badge className="bg-primary/10 text-primary border-primary/50 shadow-[0_0_10px_rgba(255,77,184,0.2)]">Publicado</Badge>
                   ) : (
