@@ -1,7 +1,7 @@
 import tutoringRouter from "./tutoring";
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
-import adminRouter from "./admin";
+import adminRouter from "./admin";\nimport adminCourseAccessRouter from "./adminCourseAccess";
 import { adminGuard } from "../middleware/adminGuard";
 import labRouter from "./lab";
 import authRouter from "./auth";
@@ -32,7 +32,7 @@ const router: IRouter = Router();
 router.get("/public/courses/:id/lessons", premiumLessonsGuard);
 router.use("/admin", adminGuard);
 router.use(healthRouter);
-router.use(adminRouter);
+router.use(adminRouter);\nrouter.use(adminCourseAccessRouter);
 router.use(labRouter);
 router.use(authRouter);
 router.use(applicationsRouter);

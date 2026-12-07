@@ -393,6 +393,16 @@ router.patch("/admin/payments/:id", async (req, res) => {
       .returning();
     if (sub) {
       try {
+        const pl = String(sub.plan ?? "").toUpperCase();
+        const tierKey = pl.includes("ELITE") ? "elite" : pl.includes("HACKER") ? "hacker" : null;
+        if (tierKey) {
+          const days = String(sub.notes ?? "").includes("Anual") ? 365 : 30;
+          await db.execute(sql`UPDATE users SET subscription_tier = ${tierKey}, subscription_expires_at = now() + make_interval(days => ${days}::int)
+            WHERE lower(email) = ${sub.email.trim().toLowerCase()}
+            AND NOT (subscription_tier <> 'libre' AND subscription_expires_at IS NULL)`);
+        }
+      } catch (e) { console.error("tier sync error", e); }
+      try {
         await notifyEmail(sub.email, "¡Tu suscripción está activa!", `Hemos confirmado tu pago. Tu plan ${sub.plan} ya está activo. ¡Bienvenido a la academia!`, "videos/recluta.png", "/lab");
       } catch (e) { console.error("notify error", e); }
     }
