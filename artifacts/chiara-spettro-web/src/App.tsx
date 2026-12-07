@@ -14,6 +14,7 @@ import TrabajaConNosotros from "@/pages/TrabajaConNosotros";
 import Cursos from "@/pages/Cursos";
 import CursoDetalle from "@/pages/CursoDetalle";
 import MisClases from "@/pages/MisClases";
+import Examenes from "@/pages/Examenes";
 import Suscripcion from "@/pages/Suscripcion";
 import Streaming from "@/pages/Streaming";
 import Squads from "@/pages/Squads";
@@ -96,6 +97,7 @@ function Router() {
       <Route path="/cursos" component={Cursos} />
       <Route path="/cursos/:id" component={CursoDetalle} />
       <Route path="/mis-clases" component={MisClases} />
+      <Route path="/examenes/:courseId" component={Examenes} />
       <Route path="/suscripcion" component={Suscripcion} />
       <Route path="/streaming" component={Streaming} />
       <Route path="/escuadras" component={Squads} />

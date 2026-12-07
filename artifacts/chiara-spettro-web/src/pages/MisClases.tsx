@@ -106,9 +106,19 @@ export default function MisClases() {
           </div>
         )}
 
-        <p className="text-[11px] text-muted-foreground font-mono">
-          Los examenes de cada curso se agregaran en la siguiente entrega.
-        </p>
+        {mine.length > 0 && (
+          <div className="rounded-lg border border-border/30 p-4 space-y-2">
+            <div className="text-xs font-mono text-primary/70 tracking-widest">EXAMENES</div>
+            {mine.map(({ c }) => (
+              <Link key={c.id} href={"/examenes/" + c.id}>
+                <div className="cursor-pointer flex items-center justify-between rounded-md border border-border/20 hover:border-primary/40 px-3 py-2 text-sm font-mono">
+                  <span className="truncate">{c.title}</span>
+                  <span className="text-primary text-xs shrink-0 ml-3">Ver examenes &gt;</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
