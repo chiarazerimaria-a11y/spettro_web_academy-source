@@ -349,12 +349,12 @@ export default function Profile() {
                   </div>
                 </div>
                 <div className="flex gap-2 justify-center md:justify-end shrink-0 flex-wrap">
-                  {user?.subscriptionTier && user.subscriptionTier !== "libre" && (
-                    <Link href="/cursos">
+                  {user && (
+                    <Link href="/mis-clases">
                       <Button size="sm"
                         className="font-mono text-xs font-bold gap-1.5"
                         style={{ background:"rgba(34,197,94,0.15)", border:"1px solid rgba(34,197,94,0.5)", color:"#4ade80" }}>
-                        ✓ SUSCRITO · MIS CLASES
+                        ✓ MIS CLASES
                       </Button>
                     </Link>
                   )}
