@@ -66,9 +66,8 @@ export function AuthModal({ isOpen, onClose, initialTab = "register" }: AuthModa
     setLoading(true);
     try {
       await register(username, email, password, avatarType);
-      // Move to payment step after successful registration
-      setRegisteredUser({ id: 0, username });
-      setStep("payment");
+      toast({ title: "Cuenta creada", description: "Bienvenido a SpettroWeb." });
+      handleClose();
     } catch (err: any) {
       toast({ title: "Error al registrarse", description: err.message, variant: "destructive" });
     } finally {
