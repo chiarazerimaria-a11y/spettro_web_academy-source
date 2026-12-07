@@ -536,6 +536,8 @@ export const examQuestionsTable = pgTable("exam_questions", {
   question: text("question").notNull(),
   options: text("options").notNull().default("[]"), // JSON string[]
   correctIndex: integer("correct_index").notNull().default(0),
+  qtype: text("qtype").notNull().default("multiple"),
+  code: text("code"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

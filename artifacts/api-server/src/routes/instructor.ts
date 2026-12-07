@@ -6,6 +6,7 @@ import {
 } from "@workspace/db";
 import { eq, and, asc, desc, inArray, sql } from "drizzle-orm";
 import { getSessionUserId } from "../middleware/requireUser";
+import { questionMeta, setQuestionMeta } from "./questionMeta";
 import { sanitizeStr, rateLimit } from "../middleware/sanitize";
 
 const router = Router();
@@ -312,10 +313,12 @@ router.get("/instructor/exams/:id/questions", guarded(async (req, res, me) => {
   if (!x) { res.status(404).json({ error: "Examen no encontrado" }); return; }
   const rows = await db.select().from(examQuestionsTable)
     .where(eq(examQuestionsTable.examId, x.id)).orderBy(asc(examQuestionsTable.position), asc(examQuestionsTable.id));
+  const meta = await questionMeta(x.id);
   res.json(rows.map((q) => {
     let options: string[] = [];
     try { options = JSON.parse(q.options); } catch { options = []; }
-    return { id: q.id, question: q.question, options, correctIndex: q.correctIndex };
+    const m = meta.get(q.id);
+    return { id: q.id, question: q.question, options, correctIndex: q.correctIndex, qtype: m?.qtype ?? "multiple", code: m?.code ?? null };
   }));
 }));
 
@@ -329,16 +332,26 @@ router.post("/instructor/exams/:id/questions", guarded(async (req, res, me) => {
     : [];
   const correctIndex = Math.floor(Number(b.correctIndex));
   if (question.length < 3) { res.status(400).json({ error: "Escribe la pregunta" }); return; }
-  if (options.length < 2) { res.status(400).json({ error: "Pon al menos 2 opciones" }); return; }
-  if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) {
-    res.status(400).json({ error: "Respuesta correcta invalida" }); return;
+  const qtype = ["multiple", "blank", "open"].includes(String(b.qtype)) ? String(b.qtype) : "multiple";
+  const code = typeof b.code === "string" && b.code.trim() ? b.code.slice(0, 5000) : null;
+  if (qtype === "multiple") {
+    if (options.length < 2) { res.status(400).json({ error: "Pon al menos 2 opciones" }); return; }
+    if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) {
+      res.status(400).json({ error: "Respuesta correcta invalida" }); return;
+    }
+  }
+  if (qtype === "blank") {
+    const n = (code ?? "").split("___").length - 1;
+    if (n < 1) { res.status(400).json({ error: "Marca al menos un hueco con ___ en el codigo" }); return; }
+    if (options.length !== n) { res.status(400).json({ error: "Escribe la respuesta de cada hueco (" + n + ")" }); return; }
   }
   const [mx] = await db.select({ m: sql<number>`coalesce(max(${examQuestionsTable.position}), 0)::int` })
     .from(examQuestionsTable).where(eq(examQuestionsTable.examId, x.id));
   const [q] = await db.insert(examQuestionsTable).values({
-    examId: x.id, position: (mx?.m ?? 0) + 1, question, options: JSON.stringify(options), correctIndex,
+    examId: x.id, position: (mx?.m ?? 0) + 1, question, options: JSON.stringify(options), correctIndex: qtype === "multiple" ? correctIndex : 0,
   }).returning();
-  res.status(201).json({ id: q.id, question: q.question, options, correctIndex });
+  await setQuestionMeta(q.id, qtype, code);
+  res.status(201).json({ id: q.id, question: q.question, options, correctIndex, qtype, code });
 }));
 
 router.delete("/instructor/questions/:id", guarded(async (req, res, me) => {

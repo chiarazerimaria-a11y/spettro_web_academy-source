@@ -3,7 +3,8 @@ import {
   db, usersTable, coursesTable, courseEnrollmentsTable,
   examsTable, examQuestionsTable, examAttemptsTable,
 } from "@workspace/db";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { questionMeta } from "./questionMeta";
 import { getSessionUserId } from "../middleware/requireUser";
 
 const router = Router();
@@ -81,9 +82,18 @@ router.get("/student/exams/:id", async (req, res) => {
     const qs = await db.select().from(examQuestionsTable)
       .where(eq(examQuestionsTable.examId, exam.id))
       .orderBy(asc(examQuestionsTable.position), asc(examQuestionsTable.id));
+    const meta = await questionMeta(exam.id);
     res.json({
       id: exam.id, title: exam.title, passScore: exam.passScore, courseId: exam.courseId,
-      questions: qs.map((q) => ({ id: q.id, question: q.question, options: parseOptions(q.options) })),
+      questions: qs.map((q) => {
+        const m = meta.get(q.id);
+        const qtype = m?.qtype ?? "multiple";
+        return {
+          id: q.id, question: q.question, qtype, code: m?.code ?? null,
+          options: qtype === "multiple" ? parseOptions(q.options) : [],
+          blanks: qtype === "blank" ? (m?.code ?? "").split("___").length - 1 : 0,
+        };
+      }),
     });
   } catch (e) {
     req.log.error(e);
@@ -101,13 +111,34 @@ router.post("/student/exams/:id/submit", async (req, res) => {
       .where(eq(examQuestionsTable.examId, exam.id))
       .orderBy(asc(examQuestionsTable.position), asc(examQuestionsTable.id));
     if (qs.length === 0) { res.status(400).json({ error: "Este examen aun no tiene preguntas" }); return; }
+    const meta = await questionMeta(exam.id);
     const answers = Array.isArray(req.body?.answers) ? req.body.answers : [];
+    const norm = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
     let correct = 0;
-    qs.forEach((q, i) => { if (Number(answers[i]) === q.correctIndex) correct++; });
-    const score = Math.round((correct / qs.length) * 100);
-    const passed = score >= exam.passScore;
-    await db.insert(examAttemptsTable).values({ examId: exam.id, userId: a.uid, score, passed });
-    res.json({ score, passed, correct, total: qs.length, passScore: exam.passScore });
+    let graded = 0;
+    const opens: { qid: number; text: string }[] = [];
+    qs.forEach((q, i) => {
+      const t = meta.get(q.id)?.qtype ?? "multiple";
+      const ans = answers[i];
+      if (t === "open") { opens.push({ qid: q.id, text: String(ans ?? "").slice(0, 5000) }); return; }
+      graded++;
+      if (t === "blank") {
+        const exp = parseOptions(q.options);
+        const got = Array.isArray(ans) ? ans : [];
+        if (exp.length > 0 && exp.every((e, k) => norm(e) === norm(got[k]))) correct++;
+      } else if (ans !== null && ans !== undefined && Number(ans) === q.correctIndex) {
+        correct++;
+      }
+    });
+    const score = graded ? Math.round((correct / graded) * 100) : 0;
+    const passed = graded > 0 && score >= exam.passScore;
+    const [att] = await db.insert(examAttemptsTable).values({ examId: exam.id, userId: a.uid, score, passed })
+      .returning({ id: examAttemptsTable.id });
+    for (const o of opens) {
+      await db.execute(sql`INSERT INTO exam_open_answers (exam_id, question_id, user_id, attempt_id, answer)
+        VALUES (${exam.id}, ${o.qid}, ${a.uid}, ${att.id}, ${o.text})`);
+    }
+    res.json({ score, passed, correct, total: graded, passScore: exam.passScore, pendingReview: opens.length });
   } catch (e) {
     req.log.error(e);
     res.status(500).json({ error: "Error interno" });
