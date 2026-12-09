@@ -4,6 +4,7 @@ import { db, subscribersTable, coursesTable, paymentsTable, machinesTable, affil
 import { eq, desc, sql, asc } from "drizzle-orm";
 import { sanitizeStr } from "../middleware/sanitize";
 import { notifyEmail } from "./subscriptions";
+import { creditGhc } from "../ghc";
 import {
   CreateSubscriberBody, UpdateSubscriberBody,
   CreateCourseBody, UpdateCourseBody,
@@ -33,8 +34,14 @@ const toCourse = (r: typeof coursesTable.$inferSelect) => ({
   published: r.published,
   instructor: r.instructor,
   instructorId: r.instructorId,
+  category: r.category,
   createdAt: r.createdAt.toISOString(),
 });
+const COURSE_CATEGORIES = ["general", "fundamentos", "web", "windows", "redes", "reversing", "bug_bounty", "certificacion"];
+function cleanCategory(v: unknown): string {
+  const s = String(v ?? "").trim().toLowerCase();
+  return COURSE_CATEGORIES.includes(s) ? s : "general";
+}
 const toPayment = (r: typeof paymentsTable.$inferSelect) => ({
   id: r.id,
   subscriberId: r.subscriberId,
@@ -164,6 +171,7 @@ router.post("/admin/courses", async (req, res) => {
     durationHours: body.durationHours,
     videoUrl: body.videoUrl ?? null,
     published: body.published ?? false,
+    category: cleanCategory((req.body as Record<string, unknown>)?.category),
   }).returning();
   res.status(201).json(toCourse(row));
 });
@@ -172,6 +180,8 @@ router.patch("/admin/courses/:id", async (req, res) => {
   const body = UpdateCourseBody.parse(req.body);
   const update: Record<string, unknown> = { ...body };
   if (body.price !== undefined) update.price = String(body.price);
+  const rawCategory = (req.body as Record<string, unknown>)?.category;
+  if (rawCategory !== undefined) update.category = cleanCategory(rawCategory);
   const [row] = await db.update(coursesTable).set(update).where(eq(coursesTable.id, id)).returning();
   if (!row) return res.status(404).json({ error: "not found" });
   res.json(toCourse(row));
@@ -405,6 +415,17 @@ router.patch("/admin/payments/:id", async (req, res) => {
       try {
         await notifyEmail(sub.email, "¡Tu suscripción está activa!", `Hemos confirmado tu pago. Tu plan ${sub.plan} ya está activo. ¡Bienvenido a la academia!`, "videos/recluta.png", "/lab");
       } catch (e) { console.error("notify error", e); }
+      try {
+        const pl2 = String(sub.plan ?? "").toUpperCase();
+        const ghcAmount = pl2.includes("ELITE") ? 15000 : pl2.includes("HACKER") ? 10000 : 0;
+        if (ghcAmount > 0) {
+          const [u] = await db.select({ id: usersTable.id }).from(usersTable)
+            .where(eq(usersTable.email, sub.email.trim().toLowerCase())).limit(1);
+          if (u) {
+            await creditGhc(u.id, ghcAmount, `Bono de bienvenida por suscripción ${sub.plan}`);
+          }
+        }
+      } catch (e) { console.error("ghc credit error", e); }
     }
   }
   res.json(toPayment(row));

@@ -17,6 +17,20 @@ import { Plus, Edit, Trash2, Terminal, BookOpen, Clock, Video, Eye, EyeOff } fro
 
 const ACCESS_BASE = import.meta.env.BASE_URL;
 
+const CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: "general", label: "General" },
+  { value: "fundamentos", label: "Fundamentos" },
+  { value: "web", label: "Hacking Web" },
+  { value: "windows", label: "Windows/AD" },
+  { value: "redes", label: "Redes" },
+  { value: "reversing", label: "Reversing" },
+  { value: "bug_bounty", label: "Bug Bounty" },
+  { value: "certificacion", label: "Certificación" },
+];
+function categoryLabel(v?: string | null) {
+  return CATEGORY_OPTIONS.find((c) => c.value === v)?.label || v || "General";
+}
+
 function accessHeaders(json: boolean): Record<string, string> {
   const h: Record<string, string> = {};
   if (json) h["Content-Type"] = "application/json";
@@ -78,7 +92,8 @@ export default function Courses() {
         price: Number(formData.get("price")),
         videoUrl: (formData.get("videoUrl") as string) || null,
         published: formData.get("published") === "on",
-      }
+        category: formData.get("category") as string,
+      } as any
     });
   };
 
@@ -96,7 +111,8 @@ export default function Courses() {
         price: Number(formData.get("price")),
         videoUrl: (formData.get("videoUrl") as string) || null,
         published: formData.get("published") === "on",
-      }
+        category: formData.get("category") as string,
+      } as any
     });
   };
 
@@ -162,13 +178,26 @@ export default function Courses() {
                   </Select>
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="category">Categoría</Label>
+                  <Select name="category" defaultValue="general">
+                    <SelectTrigger className="bg-background/50 border-primary/30">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORY_OPTIONS.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="durationHours">Duración (Horas)</Label>
                   <Input id="durationHours" name="durationHours" type="number" min="1" required className="bg-background/50 border-primary/30" />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="price">Precio (€)</Label>
-                  <Input id="price" name="price" type="number" min="0" step="0.01" required className="bg-background/50 border-primary/30 font-mono" />
-                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="price">Precio (€)</Label>
+                <Input id="price" name="price" type="number" min="0" step="0.01" required className="bg-background/50 border-primary/30 font-mono" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="videoUrl">URL del Video (Trailer/Intro)</Label>
@@ -219,8 +248,9 @@ export default function Courses() {
             <Card key={course.id} className="bg-card/40 border-primary/20 hover:border-primary/50 transition-all flex flex-col group relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
               <CardContent className="pt-6 flex-1 flex flex-col">
-                <div className="flex justify-between items-start mb-4">
+                <div className="flex justify-between items-start mb-4 flex-wrap gap-2">
                   {getLevelBadge(course.level)}
+                  <Badge variant="outline" className="border-secondary/40 text-secondary">{categoryLabel((course as any).category)}</Badge>
                   <AccessToggle courseId={course.id} />
                   {course.published ? (
                     <Badge className="bg-primary/10 text-primary border-primary/50 shadow-[0_0_10px_rgba(255,77,184,0.2)]">Publicado</Badge>
@@ -324,13 +354,26 @@ export default function Courses() {
                   </Select>
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="edit-category">Categoría</Label>
+                  <Select name="category" defaultValue={(editingCourse as any).category || "general"}>
+                    <SelectTrigger className="bg-background/50 border-primary/30">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORY_OPTIONS.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="edit-durationHours">Duración (Horas)</Label>
                   <Input id="edit-durationHours" name="durationHours" type="number" min="1" defaultValue={editingCourse.durationHours} required className="bg-background/50 border-primary/30" />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="edit-price">Precio (€)</Label>
-                  <Input id="edit-price" name="price" type="number" min="0" step="0.01" defaultValue={editingCourse.price} required className="bg-background/50 border-primary/30 font-mono" />
-                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-price">Precio (€)</Label>
+                <Input id="edit-price" name="price" type="number" min="0" step="0.01" defaultValue={editingCourse.price} required className="bg-background/50 border-primary/30 font-mono" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-videoUrl">URL del Video</Label>
