@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { adminGuard } from "../middleware/adminGuard";
 import { sanitizeStr, safeInt } from "../middleware/sanitize";
 import { getSessionUserId } from "../middleware/requireUser";
+import { creditGhc } from "../ghc";
 
 const router = Router();
 
@@ -13,6 +14,7 @@ const PLANS: Record<string, { label: string; price: number; rank: number; bonus:
   elite:  { label: "ELITE",  price: 250, rank: 2, bonus: 300 },
 };
 const PERIOD_DAYS = 30;
+const GHC_WELCOME: Record<string, number> = { hacker: 10000, elite: 15000 };
 const DAY = 24 * 60 * 60 * 1000;
 
 // Sin fecha de fin = permanente (cuentas de la administracion). Con fecha vencida = libre.
@@ -169,6 +171,14 @@ export async function syncSubscriberToUser(s: { email: string; plan: string; sta
   const days = /anual/i.test(s.notes ?? "") ? 365 : PERIOD_DAYS;
   const newExp = new Date(Date.now() + days * DAY);
   await db.execute(sql`UPDATE users SET subscription_tier = ${planKey}, subscription_expires_at = ${newExp.toISOString()} WHERE id = ${u.id}`);
+  const ghcAmount = GHC_WELCOME[planKey];
+  if (ghcAmount) {
+    try {
+      await creditGhc(u.id, ghcAmount, "Bono de bienvenida por suscripción " + planKey.toUpperCase());
+    } catch (e) {
+      console.error("ghc credit error (subscribers sync)", e);
+    }
+  }
 }
 
 export default router;
