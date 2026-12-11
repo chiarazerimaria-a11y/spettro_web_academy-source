@@ -1,7 +1,7 @@
 import { sql as sqlRole } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { db, subscribersTable, coursesTable, paymentsTable, machinesTable, affiliatesTable, usersTable, applicationsTable, courseSubmissionsTable, labMachinesTable, ctfMissionsTable, squadsTable, tournamentRoomsTable, spettroWalletsTable, spettroTransactionsTable, ghcTransactionsTable, machinePurchasesTable, courseLessonsTable, examsTable, examQuestionsTable, examAttemptsTable } from "@workspace/db";
-import { eq, desc, sql, asc } from "drizzle-orm";
+import { eq, desc, sql, asc, and, like } from "drizzle-orm";
 import { sanitizeStr } from "../middleware/sanitize";
 import { notifyEmail } from "./subscriptions";
 import { creditGhc } from "../ghc";
@@ -433,6 +433,35 @@ router.patch("/admin/payments/:id", async (req, res) => {
 router.delete("/admin/payments/:id", async (req, res) => {
   await db.delete(paymentsTable).where(eq(paymentsTable.id, Number(req.params.id)));
   res.status(204).end();
+});
+
+// Backfill: acredita el bono de bienvenida GHC a suscriptores activos que
+// quedaron sin acreditar por bugs anteriores. Idempotente: salta a quien
+// ya tenga una transaccion "Bono de bienvenida%".
+router.post("/admin/ghc/backfill-subscriptions", async (req, res) => {
+  try {
+    const subs = await db.select().from(subscribersTable).where(eq(subscribersTable.status, "active"));
+    const credited: { email: string; amount: number }[] = [];
+    const skipped: { email: string; reason: string }[] = [];
+    for (const sub of subs) {
+      const pl = String(sub.plan ?? "").toUpperCase();
+      const amount = pl.includes("ELITE") ? 15000 : pl.includes("HACKER") ? 10000 : 0;
+      if (!amount) { skipped.push({ email: sub.email, reason: "plan sin bono" }); continue; }
+      const [u] = await db.select({ id: usersTable.id }).from(usersTable)
+        .where(eq(usersTable.email, sub.email.trim().toLowerCase())).limit(1);
+      if (!u) { skipped.push({ email: sub.email, reason: "sin cuenta de usuario" }); continue; }
+      const already = await db.select().from(ghcTransactionsTable)
+        .where(and(eq(ghcTransactionsTable.userId, u.id), like(ghcTransactionsTable.description, "Bono de bienvenida%")))
+        .limit(1);
+      if (already.length > 0) { skipped.push({ email: sub.email, reason: "ya tenia bono" }); continue; }
+      await creditGhc(u.id, amount, `Bono de bienvenida por suscripción ${sub.plan} (backfill)`);
+      credited.push({ email: sub.email, amount });
+    }
+    res.json({ ok: true, credited, skipped });
+  } catch (e) {
+    req.log.error(e);
+    res.status(500).json({ error: "Error interno" });
+  }
 });
 
 // Machines
